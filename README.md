@@ -1,6 +1,6 @@
 # Tetris RL
 
-**Status — In progress**
+**Status — Core features complete**
 
 The playable demo, browser training and model evaluation are working. The latest 25-game run recorded a higher average score for Double DQN, while the heuristic player survived more games. The [project roadmap](TETRIS_RL_PROJECT_STRATEGY.txt) calls for repeated evaluations and further model improvements.
 
