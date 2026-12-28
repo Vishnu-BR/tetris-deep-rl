@@ -1,0 +1,370 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Tetris RL Demo</title>
+    <link rel="stylesheet" href="styles.css?v=11">
+  </head>
+  <body>
+    <main class="app">
+      <section class="game-shell" aria-label="Tetris game">
+        <div class="topbar">
+          <div>
+            <h1>Tetris RL</h1>
+            <p id="statusText">Human mode</p>
+          </div>
+          <div class="mode-toggle" role="group" aria-label="Player mode">
+            <button id="humanModeBtn" class="active" type="button">Human</button>
+            <button id="aiModeBtn" type="button">AI Demo</button>
+            <button id="trainingModeBtn" type="button">Training</button>
+            <button id="testingModeBtn" type="button">Test &amp; Tune</button>
+          </div>
+        </div>
+
+        <div class="play-area">
+          <canvas id="board" width="300" height="600" aria-label="Tetris board"></canvas>
+
+          <aside class="side-panel">
+            <div class="preview">
+              <span>Next</span>
+              <canvas id="nextPiece" width="112" height="112" aria-label="Next piece"></canvas>
+            </div>
+
+            <div class="stats">
+              <div>
+                <span>Score</span>
+                <strong id="score">0</strong>
+              </div>
+              <div>
+                <span>Lines</span>
+                <strong id="lines">0</strong>
+              </div>
+              <div>
+                <span>Level</span>
+                <strong id="level">1</strong>
+              </div>
+            </div>
+
+            <div id="gameControls" class="buttons">
+              <button id="startBtn" type="button">Start</button>
+              <button id="pauseBtn" type="button">Pause</button>
+              <button id="restartBtn" type="button">Restart</button>
+            </div>
+
+            <div id="humanDifficultyPanel" class="difficulty-panel">
+              <div class="difficulty-heading">
+                <label for="humanDifficulty">Human difficulty</label>
+                <strong id="humanDifficultyValue">3 · Normal</strong>
+              </div>
+              <input id="humanDifficulty" type="range" min="1" max="5" step="1" value="3">
+              <div class="difficulty-scale"><span>Relaxed</span><span>Expert</span></div>
+              <small>Higher levels increase gravity and add starting garbage rows.</small>
+            </div>
+
+            <div id="demoPanel" class="demo-panel" hidden>
+              <div>
+                <span class="eyebrow">AI demo setup</span>
+                <h2>Choose an agent</h2>
+              </div>
+              <label for="demoModelSelect">Model</label>
+              <select id="demoModelSelect">
+                <option value="heuristic">Heuristic Baseline</option>
+                <option value="double-dqn" disabled>Bundled Double DQN - loading</option>
+              </select>
+              <div class="difficulty-panel difficulty-panel-inline">
+                <div class="difficulty-heading">
+                  <label for="demoDifficulty">Demo difficulty</label>
+                  <strong id="demoDifficultyValue">3 · Normal</strong>
+                </div>
+                <input id="demoDifficulty" type="range" min="1" max="5" step="1" value="3">
+                <div class="difficulty-scale"><span>Relaxed</span><span>Expert</span></div>
+              </div>
+              <div class="difficulty-panel difficulty-panel-inline">
+                <div class="difficulty-heading">
+                  <label for="demoSpeed">Simulation speed</label>
+                  <strong id="demoSpeedValue">5× · Fast</strong>
+                </div>
+                <input id="demoSpeed" type="range" min="0" max="5" step="1" value="2">
+                <div class="difficulty-scale"><span>1× realtime</span><span>50× turbo</span></div>
+                <small>Turbo modes execute multiple AI decisions per frame for long score runs.</small>
+              </div>
+              <ol class="demo-steps">
+                <li>Select a trained model.</li>
+                <li>Start the demo and watch it play.</li>
+                <li>Stop anytime without resetting its score.</li>
+              </ol>
+              <p id="demoModelStatus" role="status">Choose a model, then start the demo.</p>
+              <div class="demo-actions">
+                <button id="startDemoBtn" class="primary-button" type="button">Start AI demo</button>
+                <button id="stopDemoBtn" type="button" disabled>Stop demo</button>
+              </div>
+            </div>
+
+            <div id="trainingPanel" class="training-panel" hidden>
+              <div class="training-heading">
+                <div>
+                  <span class="eyebrow">Model lab</span>
+                  <h2>Build a Tetris AI</h2>
+                </div>
+                <span class="local-badge">Runs locally</span>
+              </div>
+
+              <label for="modelSelect">Active model</label>
+              <select id="modelSelect">
+                <option value="heuristic">Heuristic Baseline</option>
+                <option value="double-dqn" disabled>Bundled Double DQN - loading</option>
+              </select>
+
+              <div class="model-builder">
+                <div class="field field-wide">
+                  <label for="modelName">New model name</label>
+                  <input id="modelName" type="text" value="My Tetris Agent" maxlength="40">
+                </div>
+                <div class="field">
+                  <label for="trainingPreset">Preset</label>
+                  <select id="trainingPreset">
+                    <option value="quick">Quick test</option>
+                    <option value="balanced" selected>Balanced</option>
+                    <option value="deep">Long run</option>
+                  </select>
+                </div>
+                <div class="field">
+                  <label for="episodesInput">Episodes</label>
+                  <input id="episodesInput" data-config="episodes" type="number" min="1" max="2000" step="1" value="80">
+                </div>
+                <div class="field">
+                  <label for="maxStepsInput">Max steps / episode</label>
+                  <input id="maxStepsInput" data-config="maxSteps" type="number" min="10" max="2000" step="10" value="400">
+                </div>
+                <div class="field">
+                  <label for="hiddenSizeInput">Hidden neurons</label>
+                  <input id="hiddenSizeInput" data-config="hiddenSize" type="number" min="8" max="256" step="8" value="64">
+                </div>
+                <div class="field">
+                  <label for="parallelWorkersInput">Parallel episodes</label>
+                  <select id="parallelWorkersInput" data-config="parallelWorkers">
+                    <option value="0" selected>Auto (Apple Silicon optimized)</option>
+                    <option value="1">1 worker</option>
+                    <option value="2">2 workers</option>
+                    <option value="4">4 workers</option>
+                    <option value="8">8 workers</option>
+                    <option value="12">12 workers</option>
+                    <option value="16">16 workers</option>
+                    <option value="20">20 workers</option>
+                    <option value="24">24 workers</option>
+                    <option value="30">30 workers (maximum speed)</option>
+                    <option value="32">32 workers</option>
+                  </select>
+                  <small id="parallelWorkersHint">Auto is detecting this computer's CPU cores.</small>
+                </div>
+
+                <details class="advanced-settings field-wide">
+                  <summary>Advanced hyperparameters</summary>
+                  <div class="parameter-grid">
+                    <div class="field">
+                      <label for="learningRateInput">Learning rate</label>
+                      <input id="learningRateInput" data-config="learningRate" type="number" min="0.00001" max="0.1" step="0.0001" value="0.0003">
+                      <small>How quickly weights change.</small>
+                    </div>
+                    <div class="field">
+                      <label for="gammaInput">Discount (gamma)</label>
+                      <input id="gammaInput" data-config="gamma" type="number" min="0" max="1" step="0.01" value="0.99">
+                      <small>Importance of future rewards.</small>
+                    </div>
+                    <div class="field">
+                      <label for="batchSizeInput">Batch size</label>
+                      <input id="batchSizeInput" data-config="batchSize" type="number" min="1" max="256" step="1" value="32">
+                    </div>
+                    <div class="field">
+                      <label for="replaySizeInput">Replay capacity</label>
+                      <input id="replaySizeInput" data-config="replaySize" type="number" min="100" max="50000" step="100" value="5000">
+                    </div>
+                    <div class="field">
+                      <label for="minReplayInput">Warm-up samples</label>
+                      <input id="minReplayInput" data-config="minReplay" type="number" min="1" max="10000" step="1" value="150">
+                    </div>
+                    <div class="field">
+                      <label for="targetUpdateInput">Target update steps</label>
+                      <input id="targetUpdateInput" data-config="targetUpdate" type="number" min="1" max="5000" step="1" value="250">
+                    </div>
+                    <div class="field">
+                      <label for="trainEveryInput">Learn every N steps</label>
+                      <input id="trainEveryInput" data-config="trainEvery" type="number" min="1" max="32" step="1" value="4">
+                      <small>Higher is faster; 4 is a strong default.</small>
+                    </div>
+                    <div class="field">
+                      <label for="epsilonStartInput">Exploration start</label>
+                      <input id="epsilonStartInput" data-config="epsilonStart" type="number" min="0" max="1" step="0.01" value="1">
+                    </div>
+                    <div class="field">
+                      <label for="epsilonEndInput">Exploration end</label>
+                      <input id="epsilonEndInput" data-config="epsilonEnd" type="number" min="0" max="1" step="0.01" value="0.05">
+                    </div>
+                    <div class="field">
+                      <label for="epsilonDecayInput">Exploration decay</label>
+                      <input id="epsilonDecayInput" data-config="epsilonDecayEpisodes" type="number" min="1" max="2000" step="1" value="65">
+                    </div>
+                    <div class="field">
+                      <label for="targetClipInput">Target clip</label>
+                      <input id="targetClipInput" data-config="targetClip" type="number" min="1" max="100" step="1" value="20">
+                    </div>
+                  </div>
+                </details>
+              </div>
+
+              <p id="configMessage" class="config-message" role="status">Choose a preset or tune every parameter, then create a model.</p>
+
+              <div class="training-actions training-actions-primary">
+                <button id="createModelBtn" type="button">Create model</button>
+                <button id="saveConfigBtn" type="button">Save parameters</button>
+                <button id="trainBtn" type="button">Train / retrain</button>
+                <button id="stopTrainBtn" type="button" disabled>Stop</button>
+              </div>
+              <div class="training-actions">
+                <button id="useModelBtn" type="button">Use model</button>
+                <button id="exportModelBtn" type="button">Export JSON</button>
+                <button id="deleteModelBtn" class="danger-button" type="button">Delete</button>
+              </div>
+
+              <div class="training-metrics">
+                <div>
+                  <span>Status</span>
+                  <strong id="trainStatus">Idle</strong>
+                </div>
+                <div>
+                  <span>Episode</span>
+                  <strong id="trainEpisode">0</strong>
+                </div>
+                <div>
+                  <span>Best Score</span>
+                  <strong id="trainBestScore">0</strong>
+                </div>
+                <div>
+                  <span>Avg Lines</span>
+                  <strong id="trainAvgLines">0</strong>
+                </div>
+                <div>
+                  <span>Epsilon</span>
+                  <strong id="trainEpsilon">—</strong>
+                </div>
+                <div>
+                  <span>Avg loss</span>
+                  <strong id="trainLoss">—</strong>
+                </div>
+                <div>
+                  <span>Workers</span>
+                  <strong id="trainWorkers">—</strong>
+                </div>
+                <div>
+                  <span>Speed</span>
+                  <strong id="trainSpeed">—</strong>
+                </div>
+                <div>
+                  <span>ETA</span>
+                  <strong id="trainEta">—</strong>
+                </div>
+              </div>
+              <div class="progress-block">
+                <div>
+                  <span>Training progress</span>
+                  <strong id="trainProgressLabel">0%</strong>
+                </div>
+                <progress id="trainProgress" value="0" max="100">0%</progress>
+              </div>
+            </div>
+
+            <div id="testingPanel" class="testing-panel" hidden>
+              <div class="training-heading">
+                <div>
+                  <span class="eyebrow">Model evaluation</span>
+                  <h2>Test &amp; Tune</h2>
+                </div>
+                <span class="local-badge">Parallel tests</span>
+              </div>
+
+              <label for="testModelSelect">Trained model</label>
+              <select id="testModelSelect">
+                <option value="double-dqn" disabled>Bundled Double DQN - loading</option>
+              </select>
+
+              <div class="parameter-grid">
+                <div class="field">
+                  <label for="testGamesInput">Test games</label>
+                  <input id="testGamesInput" type="number" min="1" max="200" step="1" value="20">
+                </div>
+                <div class="field">
+                  <label for="testMaxStepsInput">Max moves / game</label>
+                  <input id="testMaxStepsInput" type="number" min="10" max="5000" step="10" value="1000">
+                </div>
+                <div class="field field-wide">
+                  <div class="difficulty-heading">
+                    <label for="testDifficulty">Test difficulty</label>
+                    <strong id="testDifficultyValue">3 · Normal</strong>
+                  </div>
+                  <input id="testDifficulty" type="range" min="1" max="5" step="1" value="3">
+                  <div class="difficulty-scale"><span>Relaxed</span><span>Expert</span></div>
+                </div>
+              </div>
+
+              <p id="testMessage" class="config-message" role="status">Run isolated games to measure a trained model. Auto tune explains its recommendations before changing anything.</p>
+
+              <div class="test-actions">
+                <button id="runTestBtn" class="primary-button" type="button">Run model test</button>
+                <button id="stopTestBtn" type="button" disabled>Stop test</button>
+                <button id="autoTuneBtn" type="button" disabled>Review auto-adjustments</button>
+              </div>
+
+              <section id="autoTuneReview" class="auto-tune-review" aria-labelledby="autoTuneReviewTitle" hidden>
+                <div class="auto-tune-review-heading">
+                  <div>
+                    <span class="eyebrow">Proposed training setup</span>
+                    <h3 id="autoTuneReviewTitle">Review parameter changes</h3>
+                  </div>
+                  <span class="review-badge">Not applied yet</span>
+                </div>
+                <p id="autoTuneReviewSummary" class="auto-tune-review-summary"></p>
+                <div id="autoTuneChanges" class="auto-tune-changes"></div>
+                <div class="auto-tune-actions">
+                  <button id="applyAutoTuneBtn" class="primary-button" type="button">Apply these changes</button>
+                  <button id="cancelAutoTuneBtn" type="button">Cancel</button>
+                </div>
+              </section>
+
+              <div class="training-metrics">
+                <div><span>Status</span><strong id="testStatus">Idle</strong></div>
+                <div><span>Games</span><strong id="testGames">0 / 20</strong></div>
+                <div><span>Avg score</span><strong id="testAvgScore">—</strong></div>
+                <div><span>Best score</span><strong id="testBestScore">—</strong></div>
+                <div><span>Avg lines</span><strong id="testAvgLines">—</strong></div>
+                <div><span>ETA</span><strong id="testEta">—</strong></div>
+              </div>
+
+              <div class="progress-block">
+                <div><span>Test progress</span><strong id="testProgressLabel">0%</strong></div>
+                <progress id="testProgress" value="0" max="100">0%</progress>
+              </div>
+            </div>
+
+            <div id="touchControls" class="touch-controls" aria-label="Mouse and touch controls">
+              <button data-action="left" type="button">Left</button>
+              <button data-action="rotate" type="button">Rotate</button>
+              <button data-action="right" type="button">Right</button>
+              <button data-action="down" type="button">Down</button>
+              <button data-action="drop" type="button">Drop</button>
+            </div>
+          </aside>
+        </div>
+      </section>
+    </main>
+
+    <script src="engine.js?v=8"></script>
+    <script src="renderer.js?v=8"></script>
+    <script src="ai_demo.js?v=8"></script>
+    <script src="rl_env.js?v=8"></script>
+    <script src="dqn_ai.js?v=8"></script>
+    <script src="training.js?v=12"></script>
+    <script src="model_testing.js?v=9"></script>
+    <script src="main.js?v=12"></script>
+  </body>
+</html>

@@ -1,0 +1,418 @@
+Project: Simplified Tetris RL Agent
+
+Intent
+Build an advanced lightweight reinforcement learning agent that can learn to play
+a simplified version of Tetris on normal laptop-level compute.
+
+The goal is not to start with a giant vision model. The goal is to build a
+strong, practical RL system that uses smart game representation, efficient
+training, and a model architecture suitable for Tetris.
+
+Target Agent
+Use a feature-based Dueling Double DQN agent with optional Prioritized
+Experience Replay.
+
+This is advanced enough to be meaningful, but still realistic to train without
+large compute.
+
+Core Strategy
+Instead of controlling Tetris with raw keyboard actions like left, right,
+rotate, and drop, the agent will choose the final placement for each piece.
+
+For every piece:
+1. Generate all legal final placements.
+2. Simulate each possible placement.
+3. Extract board features from the resulting board.
+4. Score each candidate placement with the DQN model.
+5. Choose the placement with the highest Q-value, except during exploration.
+
+This keeps the action space smaller and makes learning much more practical.
+
+Environment Design
+Board:
+- Start with standard 10 x 20 Tetris board.
+- Optionally begin with fewer pieces for easier early training.
+
+Pieces:
+- Phase 1: I, O, and T pieces only.
+- Phase 2: Add all 7 standard Tetris pieces.
+- Phase 3: Add next-piece preview.
+- Phase 4: Add hold piece if needed.
+
+Actions:
+- High-level action: choose final placement.
+- A placement is defined by rotation and column.
+- Invalid placements are filtered out before the model chooses.
+
+Observation / Features
+The first model should use extracted board features, not raw pixels.
+
+Candidate features may include:
+- lines cleared by the move
+- number of holes
+- aggregate column height
+- max column height
+- bumpiness
+- wells
+- landing height
+- row transitions
+- column transitions
+- current piece type
+- next piece type, if enabled
+
+Model Architecture
+Recommended first model:
+- Input: board features after a candidate placement
+- Hidden layer: 128 units
+- Hidden layer: 128 units
+- Dueling value stream
+- Dueling advantage stream
+- Output: one Q-value for the candidate placement
+
+Algorithm
+Use Double DQN:
+- Online network chooses the best next action.
+- Target network estimates the next action value.
+- This reduces Q-value overestimation compared with basic DQN.
+
+Add later:
+- Dueling architecture
+- Prioritized Experience Replay
+- Better reward shaping
+- Curriculum learning
+
+Starter Hyperparameters
+These are starting points, not final values.
+
+- gamma: 0.99
+- learning rate: 0.0001 or 0.0003
+- replay buffer size: 50,000 to 200,000
+- batch size: 64 or 128
+- epsilon start: 1.0
+- epsilon end: 0.05
+- epsilon decay: gradual over many episodes
+- target network update: every 1,000 to 5,000 steps
+
+Reward Strategy
+Start simple and tune carefully.
+
+Initial reward:
+- +1.0 for each line cleared
+- +4.0 bonus for a four-line clear
+- -0.05 for holes
+- -0.01 for aggregate height
+- -0.02 for bumpiness
+- -5.0 for game over
+
+Important:
+Do not overcomplicate the reward function at the beginning. First confirm the
+agent learns basic survival and line clearing.
+
+Difficulty Strategy
+The first game version uses score-based curriculum difficulty instead of
+real-time falling speed.
+
+Reason:
+The current RL environment uses high-level final-placement actions. Since the
+agent is not controlling left/right/rotate/drop in real time yet, increasing
+gravity speed would not make learning meaningfully harder. Instead, difficulty
+increases by unlocking harder pieces as score rises.
+
+Current default difficulty:
+- easy at 0 score: I, O, T pieces
+- medium at 5,000 score: I, O, T, J, L pieces
+- hard at 12,000 score: all 7 standard pieces
+
+Later, if a normal playable Tetris frontend is added, difficulty can also
+increase falling speed.
+
+Milestones
+1. Build a working simplified Tetris engine.
+2. Add legal placement generation.
+3. Add board feature extraction.
+4. Add a random placement baseline.
+5. Add a heuristic baseline.
+6. Implement Double DQN training.
+7. Evaluate average score, lines cleared, and survival length.
+8. Add dueling architecture.
+9. Add Prioritized Experience Replay.
+10. Add all 7 pieces.
+11. Add next-piece preview.
+12. Improve reward and curriculum.
+
+Success Criteria
+First success target:
+- Agent survives longer than random placement.
+- Agent clears lines consistently.
+
+Strong success target:
+- Agent survives 1,000+ pieces on average in simplified Tetris.
+
+Long-term success target:
+- Agent plays all 7-piece Tetris with next-piece preview and consistently
+  achieves strong scores.
+
+Why This Approach
+Tetris is difficult because it requires long-term planning. A bad placement may
+not cause immediate failure, but can make the board worse many moves later.
+
+A feature-based Dueling Double DQN gives the agent enough learning power while
+keeping compute requirements reasonable. It also makes debugging easier because
+we can inspect the board features and compare candidate placements directly.
+
+Initial Implementation Preference
+Use Python and PyTorch.
+
+Suggested structure:
+- tetris_env.py
+- features.py
+- replay_buffer.py
+- model.py
+- train.py
+- evaluate.py
+- render.py
+
+Current Decision
+Start with Feature-Based Double DQN.
+Upgrade to Dueling Double DQN and Prioritized Replay after the basic version is
+working.
+
+Playable Game / UI Direction
+The project now also includes a browser-playable Tetris interface.
+
+Important requirement:
+The human player and AI player should use the same game rules, same board,
+same pieces, same scoring, same renderer, and same action methods. The AI
+should not play a separate hidden version of the game during demos.
+
+Current browser implementation:
+- web/index.html
+- web/styles.css
+- web/engine.js
+- web/renderer.js
+- web/ai_demo.js
+- web/training.js
+- web/main.js
+
+The browser version supports:
+- normal falling-piece gameplay
+- keyboard controls
+- mouse/touch controls
+- next-piece preview
+- score, lines, and level display
+- pause and restart
+- human mode
+- AI demo mode
+- training tab with model selector and progress controls
+- trained Double DQN model selection in AI demo mode
+- score-based speed increase
+
+Training tab status:
+The Training tab currently provides the UI flow for selecting a model, starting
+training, stopping training, viewing progress metrics, and switching the
+selected model into AI demo mode.
+
+Important:
+The current Training tab uses simulated progress only. Real Double DQN training
+has not been implemented yet.
+
+Keyboard controls:
+- left/right arrows or A/D: move piece
+- up arrow or W: rotate
+- down arrow or S: soft drop
+- space: hard drop
+- P or Escape: pause
+- R: restart
+
+Next Steps Roadmap
+1. Manually test the browser game.
+   Confirm that movement, rotation, hard drop, scoring, line clearing, pause,
+   restart, and AI demo mode all feel correct.
+
+   Current status:
+   A dependency-free automated smoke test was added at:
+   - tests/browser_smoke_test.js
+
+   It checks:
+   - browser game script loads
+   - board initializes
+   - start button works
+   - keyboard movement works
+   - rotation works
+   - hard drop works
+   - pause works
+   - restart works
+   - AI demo mode toggles
+   - score, lines, and level UI fields update
+
+   Run it with:
+   - node tests/browser_smoke_test.js
+
+2. Refactor the browser code into shared modules.
+   Split web/game.js into:
+   - engine.js: shared Tetris rules and state transitions
+   - renderer.js: canvas rendering
+   - ai_demo.js: heuristic AI controller
+   - training.js: training tab state and simulated progress
+   - main.js: buttons, keyboard, mouse, touch controls, and app wiring
+
+   Reason:
+   The engine must be reusable by both the UI and future training/evaluation
+   code. This keeps the human game and AI demo game identical.
+
+   Current status:
+   Complete. The browser game now loads the split files above in dependency
+   order from web/index.html.
+
+3. Create an RL environment wrapper around the same rules.
+   The wrapper should expose:
+   - reset()
+   - step(action)
+   - get_state()
+   - get_legal_actions()
+   - get_reward()
+   - is_done()
+
+   Current status:
+   Complete for the first training interface.
+
+   File:
+   - web/rl_env.js
+
+   Current JavaScript API:
+   - reset()
+   - step(action)
+   - getState()
+   - getLegalActions()
+   - isDone()
+   - candidateFeatures(action)
+
+   Current action format:
+   - { rotation, col }
+
+   Verification:
+   - tests/rl_env_test.js
+
+   Run it with:
+   - node tests/rl_env_test.js
+
+4. Define the first AI action space.
+   Start with high-level final placement actions:
+   - rotation
+   - target column
+
+   Later, optionally train keyboard-style actions:
+   - left
+   - right
+   - rotate
+   - soft drop
+   - hard drop
+
+5. Add evaluation mode.
+   Compare:
+   - random agent
+   - heuristic agent
+   - trained DQN agent
+
+   Track:
+   - average score
+   - average lines cleared
+   - average survival time
+   - percentage of games reaching each difficulty level
+
+   Current status:
+   Random, heuristic, and saved DQN model evaluation is implemented.
+
+   File:
+   - scripts/evaluate_agents.js
+
+   Test:
+   - tests/evaluate_agents_test.js
+
+   Example command:
+   - node scripts/evaluate_agents.js --games=25 --max-steps=500 --model=models/dqn_model.json
+
+   Use --no-dqn to compare only random and heuristic:
+   - node scripts/evaluate_agents.js --games=25 --max-steps=500 --no-dqn
+
+   Current measured status from a short smoke-trained model:
+   - random is weakest
+   - smoke-trained DQN beats random on score and lines
+   - heuristic is still much stronger than the smoke-trained DQN
+
+   This means the model/evaluation path works, but longer training and model
+   improvements are still required.
+
+6. Build the first Double DQN trainer.
+   Start with feature-based Double DQN using candidate placement features.
+
+   Current status:
+   Initial trainer implemented.
+
+   File:
+   - scripts/train_dqn.js
+
+   Test:
+   - tests/train_dqn_test.js
+
+   Current model output:
+   - models/dqn_model.json
+
+   Example training command:
+   - node scripts/train_dqn.js --episodes=100 --max-steps=500 --save=models/dqn_model.json
+
+   Current implementation:
+   - feature-based Q-network
+   - small MLP
+   - replay buffer
+   - epsilon-greedy exploration
+   - target network
+   - Double DQN-style next action selection
+   - clipped TD target for stability
+   - best-episode model checkpoint saving
+   - JSON model save/load
+
+   Latest training run:
+   - node scripts/train_dqn.js --episodes=220 --max-steps=500 --batch-size=64 --hidden-size=64 --learning-rate=0.0003 --target-clip=20 --save=models/dqn_model.json
+
+   Latest evaluation command:
+   - node scripts/evaluate_agents.js --games=25 --max-steps=500 --model=models/dqn_model.json
+
+   Latest evaluation result:
+   - random avg_score=4, avg_lines=0, survival_rate=0%
+   - heuristic avg_score=107816, avg_lines=158.2, survival_rate=52%
+   - dqn avg_score=129740, avg_lines=165, survival_rate=40%
+
+   Current interpretation:
+   The trained DQN is now meaningfully better than random and competitive with
+   the heuristic baseline. It scored higher on average score and lines in the
+   latest 25-game evaluation, but the heuristic still had a better survival
+   rate. More evaluation runs are needed before treating this as a stable win.
+
+7. Upgrade the model.
+   After the basic DQN learns, add:
+   - dueling network architecture
+   - prioritized experience replay
+   - improved reward shaping
+   - curriculum difficulty tuning
+
+8. Connect trained AI back to the browser UI.
+   The trained AI should play through the same engine/action methods as the
+   human player and heuristic AI demo.
+
+   Current status:
+   Complete for the current feature-based DQN model.
+
+   Files:
+   - web/dqn_ai.js
+   - web/models/dqn_model.json
+
+   Browser behavior:
+   - The UI loads web/models/dqn_model.json.
+   - If loading succeeds, the Double DQN option is enabled in the model
+     selector.
+   - AI Demo mode uses the selected model.
+   - Human, heuristic AI, and DQN AI all act through the same game engine.
+
+Immediate Next Step
+Refactor the browser code so the Tetris engine is separate from the UI.
