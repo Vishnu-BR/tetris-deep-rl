@@ -1,5 +1,9 @@
 # Tetris RL
 
+**Status — In progress**
+
+The playable demo, browser training and model evaluation are working. The latest 25-game run recorded a higher average score for Double DQN, while the heuristic player survived more games. The [project roadmap](TETRIS_RL_PROJECT_STRATEGY.txt) calls for repeated evaluations and further model improvements.
+
 How does a learned player stack pieces compared with a player that scores each possible placement using fixed rules? This demo lets you watch both agents, train a new model in the browser, and test it against the heuristic baseline.
 
 ## Run the demo
